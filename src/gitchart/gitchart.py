@@ -22,7 +22,7 @@ Charts supported:
 """
 
 import datetime as dt
-import os
+import posixpath
 import re
 import subprocess
 import traceback
@@ -477,14 +477,19 @@ class GitChart:
     def _chart_files_type(self) -> bool:
         """Generate pie chart with files by extension."""
         # format of lines in stdout: path/to/file.c
-        stdout = self._git_command(
-            ["git", "ls-tree", "-r", "--name-only", "HEAD"],
+        # NUL-delimited paths prevent Git's quoting of non-ASCII and escaped filenames.
+        result = subprocess.run(
+            ["git", "ls-tree", "-r", "-z", "--name-only", "HEAD"],  # noqa: S607
+            cwd=self.repository,
+            stdout=subprocess.PIPE,
+            check=True,
         )
         extensions = {}
-        for line in stdout:
-            ext = os.path.splitext(line)[1]
-            if not ext:
-                ext = "(no extension)"
+        for path in result.stdout.split(b"\0"):
+            if not path:
+                continue
+            # Git tree paths always use '/' regardless of the host platform.
+            ext = posixpath.splitext(path)[1]
             extensions[ext] = extensions.get(ext, 0) + 1
         pie_chart = pygal.Pie(
             style=self.style,
@@ -499,7 +504,19 @@ class GitChart:
         for ext in sorted(extensions, key=extensions.get, reverse=True):  # ty: ignore[no-matching-overload]
             count += 1
             if self.max_diff <= 0 or count <= self.max_diff:
-                pie_chart.add(ext + f" ({extensions[ext]})", extensions[ext])
+                # Escape undecodable bytes and literal backslashes separately.
+                # This keeps extension labels distinct without invalid SVG XML.
+                label = (
+                    ext.decode("utf-8", errors="surrogateescape").translate({
+                        **{byte + 0xDC00: f"\\x{byte:02x}" for byte in range(128, 256)},
+                        ord("\\"): "\\\\",
+                        **{byte: f"\\x{byte:02x}" for byte in range(32)},
+                        0xFFFE: "\\ufffe",
+                        0xFFFF: "\\uffff",
+                    })
+                    if ext else "(no extension)"
+                )
+                pie_chart.add(label + f" ({extensions[ext]})", extensions[ext])
             else:
                 count_others += 1
                 sum_others += extensions[ext]
