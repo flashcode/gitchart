@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2016-2026 Sébastien Helleu <flashcode@flashtux.org>
+SPDX-FileCopyrightText: 2016-2027 Sébastien Helleu <flashcode@flashtux.org>
 
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
@@ -20,6 +20,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 ### Fixed
 
 - Sort versions numerically in chart "commits_version" (eg: "4.9.0" < "4.10.0")
+- Count file extensions correctly in chart "files_type" for paths quoted by Git (eg: non-ASCII names)
 
 ## [2.0.2] - 2021-11-24
 

@@ -9,7 +9,17 @@ import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import pytest
+
 from gitchart.gitchart import GitChart
+
+
+@pytest.fixture(autouse=True)
+def _clean_git_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Remove inherited git variables (eg: GIT_DIR), which would redirect git to another repository."""
+    for key in list(os.environ):
+        if key.startswith("GIT_"):
+            monkeypatch.delenv(key)
 
 
 def _git(repo: Path, *args: str, data: bytes | None = None) -> bytes:
